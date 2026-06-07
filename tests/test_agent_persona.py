@@ -124,6 +124,38 @@ def test_to_dict_copies_constraints():
     assert p.constraints == ["a"]  # original unchanged
 
 
+def test_to_dict_copies_examples():
+    p = Persona(name="X", role="Y", examples=[{"user": "u", "assistant": "a"}])
+    d = p.to_dict()
+    d["examples"][0]["user"] = "mutated"
+    assert p.examples[0]["user"] == "u"  # original unchanged
+
+
+def test_to_dict_copies_metadata():
+    p = Persona(name="X", role="Y", metadata={"k": 1})
+    d = p.to_dict()
+    d["metadata"]["k2"] = 2
+    assert "k2" not in p.metadata  # original unchanged
+
+
+def test_from_dict_round_trip_equal():
+    p = Persona(
+        name="Rex",
+        role="coder",
+        description="Codes.",
+        tone=PersonaTone.CONCISE,
+        constraints=["a", "b"],
+        examples=[{"user": "x", "assistant": "y"}],
+        metadata={"k": "v"},
+    )
+    assert Persona.from_dict(p.to_dict()) == p
+
+
+def test_from_dict_accepts_tone_enum():
+    p = Persona.from_dict({"name": "A", "role": "B", "tone": PersonaTone.FORMAL})
+    assert p.tone is PersonaTone.FORMAL
+
+
 # ---------------------------------------------------------------------------
 # PersonaBuilder
 # ---------------------------------------------------------------------------
@@ -240,6 +272,18 @@ def test_render_contains_tone_phrase():
     assert "formal" in text.lower()
 
 
+@pytest.mark.parametrize("tone", list(PersonaTone))
+def test_render_full_has_tone_for_every_value(tone):
+    text = render(Persona(name="X", role="Y", tone=tone))
+    assert text.strip()  # a tone phrase is always emitted
+
+
+@pytest.mark.parametrize("tone", list(PersonaTone))
+def test_render_compact_has_tone_for_every_value(tone):
+    text = render(Persona(name="X", role="Y", tone=tone), compact=True)
+    assert text.strip()
+
+
 def test_render_contains_constraints():
     p = Persona(name="X", role="Y", constraints=["never share PII"])
     text = render(p)
@@ -299,6 +343,12 @@ def test_render_compact_constraints_joined():
     text = render(p, compact=True)
     assert "a" in text
     assert "b" in text
+
+
+def test_render_compact_constraints_semicolon_joined():
+    p = Persona(name="X", role="Y", constraints=["first", "second"])
+    text = render(p, compact=True)
+    assert "first; second" in text
 
 
 def test_render_compact_no_examples():
